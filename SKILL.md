@@ -2,9 +2,10 @@
 slug: chain-revenue-workbench
 displayName: 连锁餐饮营收全链路工作台
 summary: 从虚拟或真实报表出发，完成数据清洗、计费恒等式体检、口径隔离、账面对照与成本可控利润建模，并生成带全局联动、多级下钻的单文件 HTML 驾驶舱成品。
-version: 1.0.1
+version: 1.0.2
 author: WorkBuddy 用户
 license: MIT
+iconUrl: https://skillhub-1388575217.cos.accelerate.myqcloud.com/skill-icons/uploads/867997/f61a18b9a3694bb3bca6faf06c326621.png
 
 name: chain-revenue-workbench
 description: 连锁餐饮营收数据治理与驾驶舱的全链路工作台。从原始报表或虚拟数据出发，完成数据清洗、计费恒等式体检、口径隔离、账面对照，并生成带全局联动与多级下钻的单文件 HTML 驾驶舱成品。自带一套虚构的示例数据与成品界面用于展示。适用于需要端到端产出营收看板、验证计费规则、或演示连锁餐饮数据治理能力的场景。所有品牌、门店、金额均为虚构，不含真实信息。
