@@ -60,6 +60,11 @@ th:first-child,td:first-child{text-align:left}
 .note{color:var(--sub);font-size:11px;line-height:1.7;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
 .crumb{color:var(--c1);font-size:12px;margin-bottom:10px;cursor:pointer}
 .drill-hint{color:var(--sub);font-size:11px}
+.g21{grid-template-columns:1.15fr .85fr}
+.pill{display:inline-block;padding:1px 7px;border-radius:9px;font-size:10px}
+.pill.ok{background:rgba(52,211,153,.15);color:var(--c3)}
+.pill.bad{background:rgba(248,113,113,.15);color:var(--red)}
+.hl{color:var(--c4)}
 </style></head><body><div class="wrap">
 <header>
 <div><div class="brand" id="brand">__BRAND__</div><div class="sub">连锁餐饮营收治理 · 全链路示例驾驶舱（虚构数据）</div></div>
@@ -84,10 +89,22 @@ th:first-child,td:first-child{text-align:left}
 <div class="panel"><h3>平台账单 vs POS 支付 <span class="tag">口径对照</span></h3><div id="recon"></div></div>
 <div class="panel"><h3>计费恒等式自检 <span class="tag">数据体检</span></h3><div id="verify"></div></div>
 </div>
+<div class="kpis" id="costKpis"></div>
+<div class="grid g21">
+<div class="panel"><h3>品牌成本桥 <span class="tag">营收 → 各项可控成本 → 可控利润</span></h3><div id="bridge"></div></div>
+<div class="panel"><h3>可控成本结构 <span class="tag">占比</span></h3><div id="costDonut"></div></div>
+</div>
+<div class="grid g2">
+<div class="panel"><h3>门店可控利润率 <span class="tag">按利润率排序</span></h3><div id="marginRank"></div></div>
+<div class="panel"><h3>门店可控利润额 <span class="tag">正为盈利 / 负为亏损</span></h3><div id="profitRank"></div></div>
+</div>
+<div class="panel"><h3>门店成本明细 <span class="tag">全口径成本率对照</span></h3><div id="detail"></div></div>
+<div class="panel"><h3>成本模型口径与决策边界 <span class="tag">使用前置说明</span></h3><div class="note" id="costNotes"></div></div>
 <div class="panel"><h3>数据说明与口径</h3><div class="note" id="notes"></div></div>
 </div>
 <script>
 const D = __DATA__;
+const CD = __COST__;
 const COLORS = ["#38bdf8","#a78bfa","#34d399","#fbbf24","#f472b6"];
 const S = {plat:"全部", store:"", cat:"", item:""};
 
@@ -246,7 +263,93 @@ function renderMeta(){
     `3. 实时数据须接入 POS 开放 API；静态数据上传后需完成清洗、整理、合规。<br>`+
     `4. 渠道、平台、品类、菜品、门店下钻全页联动，下单时段分布随筛选变化。`;
 }
-function renderAll(){renderFilters();renderKPI();renderTrend();renderDonut();renderRanks();renderHours();renderDrill();renderRecon();renderVerify();renderMeta()}
+function renderCost(){
+  if(!CD){document.getElementById("costKpis").style.display="none";return}
+  const CK={supply:"#38bdf8",labor:"#a78bfa",rent:"#34d399",decor:"#fbbf24",utility:"#f472b6",net:"#94a3b8"};
+  const KN={supply:"供应链食材",labor:"人力",rent:"房租",decor:"装修摊销",utility:"水电能源",net:"宽带系统"};
+  const KS=["supply","labor","rent","decor","utility","net"];
+  const t=CD.total;
+  const cards=[
+    ["营业额",fmt(t.rev),"万","全渠道含堂食+外卖"],
+    ["可控成本",fmt(t.cost),"万","六项成本合计"],
+    ["可控利润",fmt(t.profit),"万","营收减可控成本"],
+    ["可控利润率",t.margin,"%","品牌加权"],
+    ["盈利门店",CD.profitable_stores+"/"+CD.stores.length,"家","可控利润为正"]];
+  document.getElementById("costKpis").innerHTML=cards.map((c,i)=>
+    `<div class="kpi"><div class="lab">${c[0]}</div><div class="val" style="color:${i===2?"var(--c3)":"var(--txt)"}">${c[1]}<span class="unit">${c[2]}</span></div><div class="foot">${c[3]}</div></div>`).join("");
+
+  const W=760,H=260,pad=18;
+  const items=[{n:"营业额",v:t.rev,c:"#38bdf8",type:"total"}]
+    .concat(KS.map(k=>({n:KN[k],v:-t[k],c:CK[k],type:"cost"})))
+    .concat([{n:"可控利润",v:t.profit,c:"#34d399",type:"profit"}]);
+  const max=t.rev*1.05; let x=pad,bs="";
+  const bw=(W-pad*2)/items.length;
+  items.forEach((it,i)=>{
+    const h=Math.max(4,Math.abs(it.v)/max*(H-70));
+    const y=H-38-h;
+    const xx=x+i*bw+bw*0.15,w=bw*0.7;
+    bs+=`<rect x="${xx.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${it.c}" opacity="0.85"/>`;
+    const label=(it.type==="cost"?"-":"")+fmt(Math.abs(it.v));
+    bs+=`<text x="${(xx+w/2).toFixed(1)}" y="${(y-6).toFixed(1)}" fill="#e6edf7" font-size="12" text-anchor="middle">${label}</text>`;
+    bs+=`<text x="${(xx+w/2).toFixed(1)}" y="${(H-20).toFixed(1)}" fill="#8b9bb4" font-size="11" text-anchor="middle">${it.n}</text>`;
+  });
+  bs+=`<line x1="${pad}" y1="${H-38}" x2="${W-pad}" y2="${H-38}" stroke="#1f2a44" stroke-width="1"/>`;
+  document.getElementById("bridge").innerHTML=`<svg viewBox="0 0 ${W} ${H}">${bs}</svg>`+
+    `<div class="note">成本桥逐级扣减，末端可控利润 ${fmt(t.profit)} 万与品牌汇总一致，全量守恒。</div>`;
+
+  const ctotal=KS.reduce((a,k)=>a+t[k],0);
+  document.getElementById("costDonut").innerHTML=KS.map(k=>{
+    const pct=t[k]/ctotal*100;
+    return `<div class="bar-row"><span class="bar-name">${KN[k]}</span>`+
+      `<div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${CK[k]}"></div></div>`+
+      `<span class="bar-val">${fmt(t[k])}万 · ${pct.toFixed(0)}%</span></div>`;
+  }).join("")+`<div class="legend">成本结构为虚构行业经验值，供应链与人力为两大主项。</div>`;
+
+  const mr=[...CD.stores].sort((a,b)=>b.margin-a.margin);
+  document.getElementById("marginRank").innerHTML=mr.map(r=>{
+    const w=Math.min(100,Math.abs(r.margin)/22*100);
+    const cls=r.margin<0?"neg":"pos";
+    return `<div class="bar-row"><span class="bar-name">${esc(r.n)}</span>`+
+      `<div class="bar-track"><div class="bar-fill" style="width:${w.toFixed(1)}%;background:${r.margin<0?"var(--red)":"var(--c3)"}"></div></div>`+
+      `<span class="bar-val ${cls}">${r.margin.toFixed(1)}%</span></div>`;
+  }).join("");
+
+  const pr=[...CD.stores].sort((a,b)=>b.profit-a.profit);
+  const mx=Math.max(...pr.map(r=>Math.abs(r.profit)));
+  document.getElementById("profitRank").innerHTML=pr.map(r=>{
+    const w=Math.abs(r.profit)/mx*100;
+    return `<div class="bar-row"><span class="bar-name">${esc(r.n)}</span>`+
+      `<div class="bar-track"><div class="bar-fill" style="width:${w.toFixed(1)}%;background:${r.profit<0?"var(--red)":"var(--c1)"}"></div></div>`+
+      `<span class="bar-val ${r.profit<0?"neg":"pos"}">${r.profit<0?"-":""}${fmt(Math.abs(r.profit))}万</span></div>`;
+  }).join("");
+
+  const dl=[...CD.stores].sort((a,b)=>a.margin-b.margin);
+  let th="<table><thead><tr><th>门店</th><th>城市</th><th>营业额</th><th>供应链</th><th>人力</th><th>房租</th><th>装修</th><th>水电</th><th>宽带</th><th>可控成本</th><th>可控利润</th><th>利润率</th><th>状态</th></tr></thead><tbody>";
+  dl.forEach(r=>{
+    th+=`<tr class="${r.profit<0?"loss":""}"><td>${esc(r.n)}</td><td>${esc(r.c)}</td>`+
+      `<td>${fmt(r.rev)}</td><td>${fmt(r.supply)}</td><td>${fmt(r.labor)}</td><td>${fmt(r.rent)}</td>`+
+      `<td>${fmt(r.decor)}</td><td>${fmt(r.utility)}</td><td>${fmt(r.net)}</td><td>${fmt(r.cost)}</td>`+
+      `<td>${r.profit<0?"-":""}${fmt(Math.abs(r.profit))}</td><td>${r.margin.toFixed(1)}%</td>`+
+      `<td><span class="pill ${r.profit<0?"bad":"ok"}">${r.profit<0?"亏损":"盈利"}</span></td></tr>`;
+  });
+  th+="</tbody></table>";
+  document.getElementById("detail").innerHTML=th;
+
+  const loss=CD.stores.filter(r=>r.profit<0).map(r=>esc(r.n)).join("、");
+  document.getElementById("costNotes").innerHTML=
+    `<b style="color:var(--c4)">1. 可控利润的边界</b><br>`+
+    `可控利润 = 营业额 − 供应链食材 − 人力 − 房租 − 装修摊销 − 水电能源 − 宽带系统。`+
+    `它衡量门店层面可干预的经营成果，<span class="hl">不含</span>总部分摊、税费、总部直管折旧与总部营销费，因此不等于财务报表净利润。用于门店经营诊断与激励，不能替代财务核算。<br><br>`+
+    `<b style="color:var(--c4)">2. 成本性态</b><br>`+
+    `供应链为变动成本，随营业额同步变化；人力含固定班底与营业额提成，为混合成本；房租、装修摊销、宽带为固定成本；水电为混合成本。`+
+    `固定成本占比高的门店，营业额下滑时利润率衰减更快，这是经营杠杆的来源。<br><br>`+
+    `<b style="color:var(--c4)">3. 决策看点</b><br>`+
+    `<span class="hl">${loss}</span>处于亏损区，需拆解是营收不足还是成本率失控。`+
+    `品牌加权可控利润率 ${t.margin}%，可作为门店对标基线。改善路径分两类：拉升营业额摊薄固定成本，或压降供应链与人力两大变动成本率。<br><br>`+
+    `<b style="color:var(--c4)">4. 数据前置</b><br>`+
+    `本模型依赖门店级成本台账。当前为虚构演示，接入真实数据需先确认：成本科目映射、会计期间归属、装修摊销口径、人力成本是否含社保。口径未统一前，交叉门店对比无意义。`;
+}
+function renderAll(){renderFilters();renderKPI();renderTrend();renderDonut();renderRanks();renderHours();renderDrill();renderRecon();renderVerify();renderCost();renderMeta()}
 renderAll();
 </script></body></html>"""
 
@@ -255,8 +358,12 @@ def main():
     data_path = Path(sys.argv[1])
     out_path = Path(sys.argv[2])
     d = json.loads(data_path.read_text(encoding="utf-8"))
+    cost = None
+    if len(sys.argv) > 3 and sys.argv[3].strip():
+        cost = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
     html = TPL
     html = html.replace("__DATA__", json.dumps(d, ensure_ascii=False, separators=(",", ":")))
+    html = html.replace("__COST__", json.dumps(cost, ensure_ascii=False, separators=(",", ":")) if cost else "null")
     html = html.replace("__BRAND__", d["meta"]["brand"])
     html = html.replace("__TITLE__", d["meta"]["brand"] + " · 营收驾驶舱示例")
     out_path.parent.mkdir(parents=True, exist_ok=True)
